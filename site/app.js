@@ -55,29 +55,57 @@ const durationSteps=[...Array.from({length:49},(_,i)=>i/2),...Array.from({length
 const noMax=durationSteps.length;
 const minHandle=$('#hoursMin'),maxHandle=$('#hoursMax'),durationTrack=$('#durationTrack');
 minHandle.max=maxHandle.max=String(noMax);
-let minStep=0,maxStep=noMax,rangeFrame=0;
+let minStep=0,maxStep=noMax,minHours=0,maxHours=null,rangeFrame=0;
+const minEntry=$('#hoursMinEntry'),maxEntry=$('#hoursMaxEntry'),rangeError=$('#rangeError');
 function durationMatches(time){
- if(minStep===0&&maxStep===noMax)return true;
- return Number.isFinite(time)&&time>=durationSteps[minStep]&&(maxStep===noMax||time<=durationSteps[maxStep]);
+ if(minHours===0&&maxHours===null)return true;
+ return Number.isFinite(time)&&time>=minHours&&(maxHours===null||time<=maxHours);
 }
-function paintRange(){
- const minValue=durationSteps[minStep],maxValue=durationSteps[maxStep];
+function closestDurationStep(value){
+ return value===null?noMax:durationSteps.reduce((best,h,i)=>Math.abs(h-value)<Math.abs(durationSteps[best]-value)?i:best,0);
+}
+function setRangeError(message,fields=[]){
+ rangeError.hidden=!message;rangeError.textContent=message;
+ for(const field of [minEntry,maxEntry])field.setAttribute('aria-invalid',String(fields.includes(field)));
+}
+function paintRange(syncFields=true){
+ minStep=closestDurationStep(minHours);maxStep=closestDurationStep(maxHours);
  minHandle.value=String(minStep);maxHandle.value=String(maxStep);
- minHandle.setAttribute('aria-valuetext',minValue+' hours');
- maxHandle.setAttribute('aria-valuetext',maxValue===undefined?'No limit':maxValue+' hours');
- $('#hoursMinLabel').textContent=fmt(minValue)+' h';
- $('#hoursMaxLabel').textContent=maxValue===undefined?'No limit':fmt(maxValue)+' h';
+ minHandle.setAttribute('aria-valuetext',minHours+' hours');
+ maxHandle.setAttribute('aria-valuetext',maxHours===null?'No limit':maxHours+' hours');
+ if(syncFields){minEntry.value=String(minHours);maxEntry.value=maxHours===null?'':String(maxHours);setRangeError('');}
  durationTrack.style.setProperty('--min-pos',(minStep/noMax*100)+'%');
  durationTrack.style.setProperty('--max-pos',(maxStep/noMax*100)+'%');
  durationTrack.classList.toggle('handles-close',maxStep-minStep<=3);
 }
-function setDuration(which,pos){
- if(which===minHandle)minStep=Math.max(0,Math.min(pos,maxStep,noMax-1));
- else maxStep=Math.min(noMax,Math.max(pos,minStep));
- paintRange();page=1;
+function refreshRange(){
+ page=1;
  if(!rangeFrame)rangeFrame=requestAnimationFrame(()=>{rangeFrame=0;render();});
 }
+function setDuration(which,pos){
+ if(which===minHandle)minHours=Math.min(durationSteps[Math.min(noMax-1,pos)],maxHours??Infinity);
+ else maxHours=pos===noMax?null:Math.max(durationSteps[pos],minHours);
+ paintRange();refreshRange();
+}
+function parseHourEntry(value,empty){
+ const t=value.trim();
+ if(!t)return empty;
+ if(!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(t))return NaN;
+ const n=Number(t.replace(',','.'));
+ return n<=durationSteps[noMax-1]?n:NaN;
+}
+function applyHourEntries(){
+ const low=parseHourEntry(minEntry.value,0),high=parseHourEntry(maxEntry.value,null);
+ const invalid=[...(Number.isNaN(low)?[minEntry]:[]),...(Number.isNaN(high)?[maxEntry]:[])];
+ if(invalid.length){setRangeError('Enter hours between 0 and 20,000.',invalid);return;}
+ if(high!==null&&low>high){setRangeError('Minimum hours cannot exceed maximum hours.',[minEntry,maxEntry]);return;}
+ setRangeError('');minHours=low;maxHours=high;paintRange(false);refreshRange();
+}
 for(const handle of [minHandle,maxHandle])handle.addEventListener('input',()=>setDuration(handle,Number(handle.value)));
+for(const field of [minEntry,maxEntry]){
+ field.addEventListener('input',applyHourEntries);
+ field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();field.blur();}});
+}
 durationTrack.addEventListener('pointerdown',e=>{
  if(e.target===minHandle||e.target===maxHandle||e.button!==0)return;
  const rail=durationTrack.querySelector('.dual-range-rail').getBoundingClientRect();
@@ -87,8 +115,8 @@ durationTrack.addEventListener('pointerdown',e=>{
 });
 paintRange();
 function render(){const onlyOwned=$('#onlyOwned')?.checked===true;const hint=$('#ownedHint');if(hint)hint.hidden=!onlyOwned;const q=$('#search').value.toLocaleLowerCase('en').trim(),platform=$('#platform').value,genre=$('#genre').value,mode=$('#mode').value,band=$('#scoreBand').value;filtered=games.filter(g=>(view!=='saved'||saved.has(g.slug))&&(!onlyOwned||owned.has(g.slug))&&(!q||g.title.toLocaleLowerCase('en').includes(q))&&(!platform||g.platforms.includes(platform))&&(!genre||g.genres.includes(genre))&&(!band||(band==='sixties'?g.score>=60&&g.score<70:band==='lower'?g.score>=70&&g.score<80:g.score>=80))&&durationMatches(g[mode])&&(!$('#onlyTimes').checked||g[mode]!=null)&&(!$('#excludeAddOns').checked||!isAddOn(g)));const sort=$('#sort').value;filtered.sort((a,b)=>sort==='mustplay'?(mustplay(b.score,b[mode])??-1)-(mustplay(a.score,a[mode])??-1)||a.rank-b.rank:sort==='title'?a.title.localeCompare(b.title):sort==='year'?b.year-a.year||a.rank-b.rank:sort==='short'?(a[mode]??Infinity)-(b[mode]??Infinity)||a.rank-b.rank:sort==='long'?(b[mode]??-Infinity)-(a[mode]??-Infinity)||a.rank-b.rank:a.rank-b.rank);const pages=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,pages);$('#results').innerHTML=`<b>${filtered.length.toLocaleString('en-US')}</b> ${filtered.length===1?'game':'games'} ${view==='saved'?'saved':'found'} <span>· ${filtered.length?((page-1)*size+1):0}–${Math.min(page*size,filtered.length)}</span>`;$('#catalogTitle').textContent=view==='saved'?'My list':'Explore the rankings';$('#grid').innerHTML=filtered.slice((page-1)*size,page*size).map(g=>`<article class="card"><div class="card-art ${g.image==='fallback.svg'?'cover-unavailable':''}" data-detail="${esc(g.slug)}" aria-label="Details for ${esc(g.title)}"><span class="art-fallback" aria-hidden="true">${esc(g.title)}</span><img src="${esc(g.image)}" alt="" loading="lazy" onerror="this.hidden=true;this.parentElement.classList.add('cover-unavailable')"><span class="cover-note" aria-hidden="true">Cover unavailable</span><span class="rank">#${g.rank}</span><button class="bookmark ${saved.has(g.slug)?'saved':''}" data-save="${esc(g.slug)}" aria-label="${saved.has(g.slug)?'Remove':'Save'} ${esc(g.title)}" aria-pressed="${saved.has(g.slug)}">${saved.has(g.slug)?'✓':'+'}</button><span class="platform-label">${esc(g.platforms.join(' / '))}</span></div><div class="card-body"><div class="title-row"><h3 class="game-title" data-detail="${esc(g.slug)}" tabindex="0" role="button">${esc(g.title.replace(/\s*\(\d{4}\)$/,''))}</h3><span class="score" title="Metascore"><small>MC</small>${g.score}</span></div><p class="meta">${g.year??'Year unavailable'} &nbsp;·&nbsp; ${esc(g.genres[0]||'Video game')}</p><div class="time-row"><span>${labels[mode]}</span>${g[mode]!=null?`<span class="time" title="${esc(durationSource(g,mode))}">${fmt(g[mode])}<small>h</small></span>`:`<span class="missing" title="${esc(missingTimeText(g))}">Unavailable</span>`}</div>${mustplayBadge(g,mode)}</div></article>`).join('')||`<div class="empty"><b>${onlyOwned&&libraryStatus.state==='loading'?'Syncing your library…':onlyOwned&&!owned.size?'No owned games in this catalog yet.':view==='saved'&&!saved.size?'Your next adventure starts here.':'No games match these filters.'}</b>${onlyOwned&&!owned.size?(libraryStatus.state==='loading'?'':libraryStatus.user?'Check or import games in <a href="library.html">Library</a>.':'Sign in or import games in <a href="library.html">Library</a>.'):view==='saved'&&!saved.size?'Use the + button on a cover to save a game.':'Try a different search or clear the filters.'}<p><button class="outline" id="reset">${view==='saved'&&!saved.size?'Explore games':'Reset filters'}</button></p></div>`;if($('#reset'))$('#reset').onclick=reset;const nums=[...new Set([1,page-1,page,page+1,pages].filter(x=>x>=1&&x<=pages))];$('#pagination').innerHTML=`<button data-page="${page-1}" ${page===1?'disabled':''}>Previous</button>`+nums.map((n,i)=>(i&&n>nums[i-1]+1?'<span>…</span>':'')+`<button data-page="${n}" class="${n===page?'active':''}" ${n===page?'aria-current="page"':''}>${n}</button>`).join('')+`<button data-page="${page+1}" ${page===pages?'disabled':''}>Next</button>`;}
-function reset(){for(const id of ['search','platform','genre','scoreBand'])$('#'+id).value='';if($('#onlyOwned'))$('#onlyOwned').checked=false;$('#onlyTimes').checked=false;$('#excludeAddOns').checked=false;minStep=0;maxStep=noMax;paintRange();page=1;view='all';$('#sort').value='rank';document.querySelectorAll('.nav[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));render()}
-$('#grid').onclick=e=>{const b=e.target.closest('[data-save]');if(b){e.stopPropagation();save(b.dataset.save);return}const d=e.target.closest('[data-detail]');if(d)detail(d.dataset.detail)};$('#grid').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-detail]')){e.preventDefault();detail(e.target.dataset.detail)}};$('#pagination').onclick=e=>{const b=e.target.closest('[data-page]');if(b&&!b.disabled){page=+b.dataset.page;render();$('.catalog').scrollIntoView({behavior:'smooth'})}};for(const id of ['search','platform','genre','sort','mode','onlyTimes','excludeAddOns','scoreBand','onlyOwned'])$('#'+id)?.addEventListener(id==='search'?'input':'change',()=>{page=1;render()});document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;page=1;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));render();$('.catalog').scrollIntoView({behavior:'smooth'})});$('#short').onclick=()=>{reset();maxStep=durationSteps.indexOf(10);paintRange();$('#mode').value='main';$('#sort').value='short';render();$('.catalog').scrollIntoView({behavior:'smooth'})};$('#mustplayInfo').onclick=mustplayInfo;for(const id of ['about','sources','footerSources'])if($('#'+id))$('#'+id).onclick=sources;$('.close').onclick=()=>$('#modal').close();$('#modal').onclick=e=>{if(e.target===$('#modal')){const r=$('#modal').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('#modal').close()}};
+function reset(){for(const id of ['search','platform','genre','scoreBand'])$('#'+id).value='';if($('#onlyOwned'))$('#onlyOwned').checked=false;$('#onlyTimes').checked=false;$('#excludeAddOns').checked=false;minHours=0;maxHours=null;paintRange();page=1;view='all';$('#sort').value='rank';document.querySelectorAll('.nav[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));render()}
+$('#grid').onclick=e=>{const b=e.target.closest('[data-save]');if(b){e.stopPropagation();save(b.dataset.save);return}const d=e.target.closest('[data-detail]');if(d)detail(d.dataset.detail)};$('#grid').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-detail]')){e.preventDefault();detail(e.target.dataset.detail)}};$('#pagination').onclick=e=>{const b=e.target.closest('[data-page]');if(b&&!b.disabled){page=+b.dataset.page;render();$('.catalog').scrollIntoView({behavior:'smooth'})}};for(const id of ['search','platform','genre','sort','mode','onlyTimes','excludeAddOns','scoreBand','onlyOwned'])$('#'+id)?.addEventListener(id==='search'?'input':'change',()=>{page=1;render()});document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;page=1;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));render();$('.catalog').scrollIntoView({behavior:'smooth'})});$('#short').onclick=()=>{reset();maxHours=10;paintRange();$('#mode').value='main';$('#sort').value='short';render();$('.catalog').scrollIntoView({behavior:'smooth'})};$('#mustplayInfo').onclick=mustplayInfo;for(const id of ['about','sources','footerSources'])if($('#'+id))$('#'+id).onclick=sources;$('.close').onclick=()=>$('#modal').close();$('#modal').onclick=e=>{if(e.target===$('#modal')){const r=$('#modal').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('#modal').close()}};
 $('#export').onclick=()=>{
   const cols=['rank','title','year','score','platforms','main','extra','full','hltb'];
   const cell=v=>'"'+String(Array.isArray(v)?v.join(' / '):v??'').replace(/"/g,'""')+'"';

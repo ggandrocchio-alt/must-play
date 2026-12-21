@@ -75,3 +75,10 @@ main{max-width:1408px;margin:auto;padding:0 48px}.hero{padding:41px 0 38px;borde
 .dual-range.handles-close #hoursMax{transform:translateY(8px)}
 @media(max-width:600px){.playtime-range{flex-basis:100%;max-width:none}}
 @media(forced-colors:active){.dual-range-rail{background:GrayText}.dual-range input[type=range]::-webkit-slider-thumb{border-color:Highlight;background:Canvas}.dual-range input[type=range]::-moz-range-thumb{border-color:Highlight;background:Canvas}}
+
+/* Direct hour values share state with the two slider handles. */
+.range-values label{display:flex;align-items:center;gap:6px;min-width:0}
+.range-values input{width:7.25ch;min-width:0;padding:5px 6px;min-height:36px;border:1px solid #a69e8f;border-radius:6px;background:#fffaf0;color:#24211c;font:inherit;font-size:16px;font-variant-numeric:tabular-nums}
+.range-values input::placeholder{font-size:.77rem;color:#61594d;opacity:1}
+.range-values input[aria-invalid=true]{border-color:#b8321d}
+.range-error{font-size:.79rem;color:#912a18;margin:0 0 5px}

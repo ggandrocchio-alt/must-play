@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='must-play-public-v20';
+const VERSION='must-play-public-v21';
 const SHELL=['./','./index.html','./retro.html','./library.html','./style.css','./retro.css','./library.css','./app.js','./retro.js','./mustplay.js','./content-types.js','./library-model.js','./library.js','./library-page.js','./firebase-config.js','./pwa.js','./pwa.webmanifest','./icons/mustplay-192.png','./icons/mustplay-512.png','./icons/mustplay-maskable.png','./fallback.svg','./games.json','./retro-games.json','./metacritic-snapshot-summary.json','./metacritic-snapshot-license.txt'];
 const base=new URL(self.registration.scope);
 const allowed=new Set(SHELL.map(p=>new URL(p,base).pathname));
