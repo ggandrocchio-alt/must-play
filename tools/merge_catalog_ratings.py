@@ -35,7 +35,7 @@ def merge(modern,retro,snapshot):
                 count["igdbCritics"]+="igdbCritics" in add
                 count["igdbPlayers5"]+=add.get("igdbPlayers",[0,0])[1]>=5
                 if type(entry.get("id")) is int:add["igdbId"]=entry["id"]
-            v=steam.get(k)
+            v=(g.get("ratings") or {}).get("steam") or steam.get(k)
             if v and len(v)==3 and all(type(x) is int and x>=0 for x in v) and v[0] and v[1]+v[2]>0:
                 add["steam"]=v
                 count["steam"]+=1

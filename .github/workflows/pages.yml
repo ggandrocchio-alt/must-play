@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * 1'
 permissions:
   contents: read
 concurrency:
@@ -10,12 +12,17 @@ concurrency:
   cancel-in-progress: false
 jobs:
   package:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 22
+    outputs:
+      publish: ${{ steps.periodic-save.outputs.publish }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Mirror initial site catalog into GitHub
         id: mirror
         shell: bash
@@ -31,6 +38,11 @@ jobs:
           fi
       - name: Expand the catalog from the pinned Metacritic snapshot
         run: python3 tools/import_metacritic_snapshot.py site/games.json
+      - name: Check for newly reported Steam PC Metascores
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || hashFiles('data/metacritic-periodic.json') == ''
+        run: python3 tools/metacritic_periodic.py update site/games.json data/metacritic-periodic.json --limit 200
+      - name: Apply cumulative catalog additions
+        run: python3 tools/metacritic_periodic.py apply site/games.json data/metacritic-periodic.json
       - name: Apply matched Steam and IGDB ratings
         run: python3 tools/merge_catalog_ratings.py site/games.json site/retro-games.json data/catalog-ratings.json.gz
       - name: Verify static build
@@ -43,11 +55,37 @@ jobs:
           node --check site/library-page.js
           node --check site/sw.js
           node -e "const fs=require('fs');const a=require('./site/games.json');const b=require('./site/retro-games.json');if(a.scoreMin!==60||a.games.length<12400||a.metacriticSnapshot.needsReview!==0||b.games.length<1673||!fs.existsSync('site/pwa.webmanifest'))process.exit(1);"
+      - name: Save verified incremental catalog state
+        id: periodic-save
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed=false
+          if [[ -f data/metacritic-periodic.json ]]; then
+            git add -- data/metacritic-periodic.json
+            if ! git diff --cached --quiet -- data/metacritic-periodic.json; then
+              git config user.name 'github-actions[bot]'
+              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+              git commit -m 'Record incremental Steam Metascore catalog additions'
+              git push origin HEAD:main
+              changed=true
+            fi
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != schedule || "$changed" == true ]]; then
+            echo publish=true >> "$GITHUB_OUTPUT"
+          elif curl -fsS --max-time 12 "https://ggandrocchio-alt.github.io/must-play/metacritic-periodic-summary.json?run=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/live-periodic-summary.json" \
+            && cmp -s site/metacritic-periodic-summary.json "$RUNNER_TEMP/live-periodic-summary.json"; then
+            echo publish=false >> "$GITHUB_OUTPUT"
+          else
+            echo publish=true >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-pages-artifact@v3
+        if: steps.periodic-save.outputs.publish == 'true'
         with:
           path: site
   deploy:
     needs: package
+    if: needs.package.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
