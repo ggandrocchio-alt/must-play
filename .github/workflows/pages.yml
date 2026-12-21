@@ -29,6 +29,8 @@ jobs:
             git commit -m 'Store the verified catalog and cover assets [skip ci]'
             git push origin HEAD:main
           fi
+      - name: Expand the catalog from the pinned Metacritic snapshot
+        run: python3 tools/import_metacritic_snapshot.py site/games.json
       - name: Verify static build
         run: |
           node scripts/test-library.cjs
@@ -37,7 +39,7 @@ jobs:
           node --check site/library.js
           node --check site/library-page.js
           node --check site/sw.js
-          node -e "const fs=require('fs');const a=require('./site/games.json');const b=require('./site/retro-games.json');if(a.scoreMin!==60||a.games.length<6778||b.games.length<1673||!fs.existsSync('site/pwa.webmanifest'))process.exit(1);"
+          node -e "const fs=require('fs');const a=require('./site/games.json');const b=require('./site/retro-games.json');if(a.scoreMin!==60||a.games.length<12400||a.metacriticSnapshot.needsReview!==0||b.games.length<1673||!fs.existsSync('site/pwa.webmanifest'))process.exit(1);"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

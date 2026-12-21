@@ -1,6 +1,6 @@
 'use strict';
-const VERSION='must-play-public-v18';
-const SHELL=['./','./index.html','./retro.html','./library.html','./style.css','./retro.css','./library.css','./app.js','./retro.js','./mustplay.js','./content-types.js','./library-model.js','./library.js','./library-page.js','./firebase-config.js','./pwa.js','./pwa.webmanifest','./icons/mustplay-192.png','./icons/mustplay-512.png','./icons/mustplay-maskable.png','./fallback.svg','./games.json','./retro-games.json'];
+const VERSION='must-play-public-v19';
+const SHELL=['./','./index.html','./retro.html','./library.html','./style.css','./retro.css','./library.css','./app.js','./retro.js','./mustplay.js','./content-types.js','./library-model.js','./library.js','./library-page.js','./firebase-config.js','./pwa.js','./pwa.webmanifest','./icons/mustplay-192.png','./icons/mustplay-512.png','./icons/mustplay-maskable.png','./fallback.svg','./games.json','./retro-games.json','./metacritic-snapshot-summary.json','./metacritic-snapshot-license.txt'];
 const base=new URL(self.registration.scope);
 const allowed=new Set(SHELL.map(p=>new URL(p,base).pathname));
 const pages=new Map(['','index','index.html','retro','retro.html','library','library.html'].map(p=>[new URL(p,base).pathname,new URL(p.replace(/^(index|retro|library)$/, '$1.html'),base).href]));
