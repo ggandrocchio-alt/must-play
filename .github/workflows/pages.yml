@@ -1,0 +1,56 @@
+name: Deploy Must Play PWA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: must-play-pages
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mirror initial site catalog into GitHub
+        id: mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -f site/games.json || ! -f site/retro-games.json ]]; then
+            python3 tools/hydrate_catalog.py
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add site/games.json site/retro-games.json site/assets site/covers
+            git commit -m 'Store the verified catalog and cover assets [skip ci]'
+            git push origin HEAD:main
+          fi
+      - name: Verify static build
+        run: |
+          node scripts/test-library.cjs
+          node --check site/app.js
+          node --check site/retro.js
+          node --check site/library.js
+          node --check site/library-page.js
+          node --check site/sw.js
+          node -e "const fs=require('fs');const a=require('./site/games.json');const b=require('./site/retro-games.json');if(a.scoreMin!==60||a.games.length<6778||b.games.length<1673||!fs.existsSync('site/pwa.webmanifest'))process.exit(1);"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

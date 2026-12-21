@@ -1,0 +1,13 @@
+header .nav{text-decoration:none}.retro-tools{grid-template-columns:1.75fr 1fr 1fr 1fr}.retro-entry{border-top:1px solid var(--ink);padding:16px 0 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;min-width:0}.retro-entry h3{margin:2px 0 3px;font:700 29px/1.05 var(--display);overflow-wrap:anywhere}.retro-entry p{margin:0}.retro-entry .retro-tag{font:500 13px var(--mono);color:var(--muted)}.retro-metrics{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}.retro-metrics strong{font:700 26px/1.1 var(--display);display:block}.retro-metrics span{display:block;color:#545c56}.retro-entry a{font-size:14px;display:inline-block;margin-top:8px}.pagination:has([hidden]){display:none}.retro-empty{grid-column:1/-1}
+@media(max-width:620px){.retro-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.retro-tools .search{grid-column:1/-1}.retro-entry h3{font-size:25px} .retro-entry{gap:9px}}
+@media(max-width:360px){.retro-entry{grid-template-columns:1fr}}
+.retro-entry{grid-template-columns:66px minmax(0,1fr) auto;align-items:start}
+.retro-cover{width:100%;aspect-ratio:3/4;position:relative;background:#e6e9e3;border:1px solid var(--line);overflow:hidden}
+.retro-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#e6e9e3}
+.retro-cover-fallback{height:100%;display:grid;place-items:center;text-align:center;padding:3px;font:600 10px/1.3 var(--mono);color:#545c56;text-transform:uppercase}
+@media(max-width:620px){.retro-entry{grid-template-columns:58px minmax(0,1fr)}.retro-cover{grid-row:span 2}.retro-metrics{grid-column:2;gap:14px}.retro-entries{gap:0}.retro-entry h3{line-height:1.04}}
+.retro-entry{grid-template-columns:66px minmax(0,1fr) minmax(0,242px)}
+.retro-metrics{gap:10px 14px;justify-content:flex-end}
+.retro-metrics p:first-child strong{color:#ae2b15}
+.retro-metrics span{font-size:13px}
+@media(max-width:1050px){.retro-entry{grid-template-columns:58px minmax(0,1fr)}.retro-cover{grid-row:span 2}.retro-metrics{grid-column:2;justify-content:flex-start}}

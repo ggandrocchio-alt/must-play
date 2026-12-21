@@ -1,0 +1,9 @@
+Retro catalogue title, platform, and playtime records were adapted from the
+PlayMyData dataset by claudioDsi94 and its contributors:
+https://huggingface.co/datasets/claudioDsi94/PlayMyData
+Snapshot revision: 030c3f5f56b9458c9638b4b5f3c6f62e783a3d0e
+Playtime estimates originate from HowLongToBeat as identified by the dataset.
+The retro catalogue is derived by selecting six platforms, deduplicating
+by game and console, and retaining the title, platform and playtime fields.
+The upstream dataset card declares the Apache License, Version 2.0.
+See retro-data-license.txt. No third-party marks or reviews are licensed here.
