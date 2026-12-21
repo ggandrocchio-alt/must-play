@@ -82,3 +82,5 @@ main{max-width:1408px;margin:auto;padding:0 48px}.hero{padding:41px 0 38px;borde
 .range-values input::placeholder{font-size:.77rem;color:#61594d;opacity:1}
 .range-values input[aria-invalid=true]{border-color:#b8321d}
 .range-error{font-size:.79rem;color:#912a18;margin:0 0 5px}
+
+.ranking-control{display:flex;align-items:center;gap:10px;margin:0 0 12px}.ranking-control label{font-size:.84rem;font-weight:700;white-space:nowrap}.ranking-control select{min-width:0;width:min(17rem,100%);max-width:100%}.ranking-control select:focus-visible{outline:2px solid currentColor;outline-offset:2px}
