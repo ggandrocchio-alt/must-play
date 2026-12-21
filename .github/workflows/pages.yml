@@ -31,9 +31,12 @@ jobs:
           fi
       - name: Expand the catalog from the pinned Metacritic snapshot
         run: python3 tools/import_metacritic_snapshot.py site/games.json
+      - name: Apply matched Steam and IGDB ratings
+        run: python3 tools/merge_catalog_ratings.py site/games.json site/retro-games.json data/catalog-ratings.json.gz
       - name: Verify static build
         run: |
           node scripts/test-library.cjs
+          node scripts/test-ratings.cjs
           node --check site/app.js
           node --check site/retro.js
           node --check site/library.js

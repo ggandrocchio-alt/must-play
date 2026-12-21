@@ -1,0 +1,3 @@
+Steam recommendation counts: Steam, via FronkonGames Steam Games Dataset, MIT-tagged snapshot f6c0d97f6f088ffd8e01c223c7d87b2bae08a3d9. See steam-data-license.txt and https://huggingface.co/datasets/FronkonGames/steam-games-dataset/blob/f6c0d97f6f088ffd8e01c223c7d87b2bae08a3d9/games.csv .
+IGDB ratings (players and external critics) via IGDB.com, using the official API. https://www.igdb.com/ .
+Only per-game aggregates are imported; no review text, identities, or user accounts. The archive is a snapshot, not live.

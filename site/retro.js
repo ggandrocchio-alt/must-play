@@ -1,18 +1,21 @@
 'use strict';
+const ratingApi=typeof module!=='undefined'?require('./mustplay.js'):{ratingQuality,ratingTuple,ratingHeaders,ratingColumns,csvCell};
 const RETRO = Object.freeze({gb:'Game Boy',gbc:'Game Boy Color',nes:'NES',snes:'SNES',md:'Mega Drive',sms:'Master System'});
 const isTime = x => typeof x === 'number' && Number.isFinite(x) && x > 0;
 const isScore = x => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 100;
-const MIN_VOTES = 5;
-const playerVotes = row => Number.isInteger(row.igdbVotes) && row.igdbVotes > 0 ? row.igdbVotes : 0;
-const playerRating = row => playerVotes(row) && isScore(row.igdbRating) ? row.igdbRating : null;
+const legacyRating=row=>[row.igdbRating,row.igdbVotes];
+const playersFor=row=>ratingApi.ratingTuple(row.ratings?.igdbPlayers)||ratingApi.ratingTuple(legacyRating(row));
+const playerVotes = row => playersFor(row)?.[1]??0;
+const playerRating = row => playersFor(row)?.[0]??null;
 function retroScore(row,mode='main') {
-  const vote=playerRating(row), hours=row[mode];
-  if (vote===null || playerVotes(row)<MIN_VOTES || !isTime(hours)) return null;
-  // The maximum time penalty is 15%, rather than treating long games as worse by default.
-  return Math.round(vote * (1-0.15*(hours/(10+hours))) * 10)/10;
+  const vote=ratingApi.ratingQuality(critic(row),row.ratings,legacyRating(row)),hours=row[mode];
+  if(vote===null||!isTime(hours))return null;
+  return Math.round(vote*(1-0.15*(hours/(10+hours)))*10)/10;
 }
 const lookup = s => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
 const critic = row => row.criticSource === 'MobyGames' && row.criticScope === 'platform' && isScore(row.critic) ? row.critic : null;
+const igCritic = row=>ratingApi.ratingTuple(row.ratings?.igdbCritics);
+const rankedCritic = row=>critic(row)??igCritic(row)?.[0]??null;
 const safeSource = (id,url) => {
   try {
     const u = new URL(url);
@@ -25,7 +28,7 @@ function selectGames(rows,{query='',platform='',mode='main',sort='mustplay',time
   return rows.filter(x => Object.hasOwn(RETRO,x.platform) && (!platform || x.platform===platform) && lookup(x.title).includes(lookup(query)) && (!timed || isTime(x[mode]))).sort((a,b)=>{
     if (sort==='mustplay') return (retroScore(b,mode)??-1)-(retroScore(a,mode)??-1) || playerVotes(b)-playerVotes(a) || title(a,b);
     if (sort==='players') return (playerRating(b)??-1)-(playerRating(a)??-1) || playerVotes(b)-playerVotes(a) || title(a,b);
-    if (sort==='critic') return (critic(b)??-1)-(critic(a)??-1) || title(a,b);
+    if (sort==='critic') return (rankedCritic(b)??-1)-(rankedCritic(a)??-1) || title(a,b);
     if (sort==='short') return ((isTime(a[mode])?a[mode]:Infinity)-(isTime(b[mode])?b[mode]:Infinity)) || title(a,b);
     return title(a,b);
   });
@@ -57,10 +60,12 @@ if (typeof document !== 'undefined') {
     }
     return wrap;
   }
+  let visibleRows=[];
   function render() {
     if (!ready()) return;
     const mode=el('mode').value;
     const selected=selectGames(rows,{query:el('search').value,platform:el('console').value,mode,sort:el('sort').value,timed:el('timed').checked});
+    visibleRows=selected;
     el('results').textContent=selected.length===1?'1 game':selected.length.toLocaleString('en')+' games';
     el('grid').replaceChildren();el('more').hidden=shown>=selected.length;
     if (!selected.length) el('grid').append(node('p','No games match these filters.','retro-empty'));
@@ -83,6 +88,8 @@ if (typeof document !== 'undefined') {
       if (rating!==null) players.append(node('span',playerVotes(row).toLocaleString('en')+(playerVotes(row)===1?' vote':' votes')));
       scores.append(players, metric(el('mode').selectedOptions[0].textContent,isTime(hours)?hours.toLocaleString('en',{maximumFractionDigits:2})+' h':'—'));
       if (score!==null) scores.append(metric('MobyGames critics',score.toLocaleString('en')+'%'));
+      const external=igCritic(row);
+      if(external){const ig=metric('IGDB critics',external[0].toLocaleString('en',{maximumFractionDigits:1})+' / 100');ig.append(node('span',external[1]+' reviews'));scores.append(ig);}
 
       item.append(cover(row),info,scores);el('grid').append(item);
     }
@@ -90,11 +97,17 @@ if (typeof document !== 'undefined') {
   for(const name of ['search','console','sort','mode','timed']) el(name).addEventListener(name==='search'?'input':'change',()=>{shown=60;render();});
   if(library)window.addEventListener('mustplay-library-change',render);
   el('more').addEventListener('click',()=>{shown+=60;render();});
-  fetch('retro-games.json').then(r=>{if(!r.ok)throw Error('catalogue unavailable');return r.json();}).then(data=>{
+  el('export').addEventListener('click',()=>{
+    const fields=['Title','Console','Main story (hours)','Main + extras (hours)','Completionist (hours)','MobyGames critic score',...ratingApi.ratingHeaders,'Must Play main','Must Play extra','Must Play completionist'];
+    const values=visibleRows.map(row=>[row.title,RETRO[row.platform],row.main,row.extra,row.full,critic(row),...ratingApi.ratingColumns(row,legacyRating(row)),...['main','extra','full'].map(m=>retroScore(row,m))].map(ratingApi.csvCell).join(','));
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['\uFEFF'+[fields.map(ratingApi.csvCell).join(','),...values].join('\r\n')],{type:'text/csv;charset=utf-8'}));
+    a.download='must.play-retro.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  });
+  fetch('retro-games.json?v=multisource-ratings-1').then(r=>{if(!r.ok)throw Error('catalogue unavailable');return r.json();}).then(data=>{
     rows=data.games;el('grid').dataset.ready='true';
-    if (!rows.some(x=>critic(x)!==null)) { el('sort').querySelector('[value=critic]').disabled=true;
-      el('source').append(' MobyGames critic scores are not imported yet.'); }
-    else el('source').append(' Data by MobyGames.com for attributed critic scores.');
+    if(!rows.some(x=>rankedCritic(x)!==null))el('sort').querySelector('[value=critic]').disabled=true;
+    if(rows.some(x=>critic(x)!==null))el('source').append(' Data by MobyGames.com for attributed critic scores.');
     render();
   }).catch(()=>{el('results').textContent='The retro catalogue could not be loaded. Please try again.';});
 }

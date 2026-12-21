@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+const s=require('../site/mustplay.js'),r=require('../site/retro.js');
+assert.equal(s.modernMustPlay({score:80,main:10},'main'),56.6);
+assert.equal(s.modernMustPlay({score:80,main:null,ratings:{steam:[11,0,100]}},'main'),null);
+assert.equal(s.ratingQuality(80,{steam:[1,25,0],igdbPlayers:[0,100]}),82.5);
+assert.equal(s.ratingQuality(80,{steam:[1,1,1],igdbPlayers:[60,25],igdbCritics:[10,99]}),77.5);
+assert.equal(s.ratingQuality(80,{igdbCritics:[10,99]}),80);
+assert.equal(s.ratingQuality(null,{igdbCritics:[90,2],igdbPlayers:[50,4]}),null);
+assert.equal(s.ratingQuality(null,{igdbCritics:[90,3],igdbPlayers:[50,5]}),88.33333333333333);
+assert.equal(r.retroScore({main:10,igdbRating:80,igdbVotes:4}),null);
+assert.equal(r.retroScore({main:10,igdbRating:80,igdbVotes:10}),74);
+assert.equal(r.retroScore({main:10,ratings:{igdbCritics:[100,3],igdbPlayers:[60,25]}}),87.9);
+assert.deepEqual(s.ratingColumns({ratings:{steam:[1,3,1],igdbCritics:[80,3]}}),[75,4,'','',80,3]);
+assert.equal(s.csvCell('=1+2'),'"\'=1+2"');
+console.log('Mixed-source ratings, confidence thresholds, missing time, both index variants and CSV passed.');
