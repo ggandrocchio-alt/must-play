@@ -1,0 +1,46 @@
+name: Refresh IGDB overlays (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: igdb-refresh
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build exact candidate and verify code
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -f site/games.json && test -f site/retro-games.json
+          python3 tools/import_metacritic_snapshot.py site/games.json
+          python3 tools/metacritic_periodic.py apply site/games.json data/metacritic-periodic.json
+          python3 scripts/test-igdb-refresh.py
+      - name: Produce reviewed-metadata candidates
+        env:
+          IGDB_CLIENT_ID: ${{ secrets.IGDB_CLIENT_ID }}
+          IGDB_CLIENT_SECRET: ${{ secrets.IGDB_CLIENT_SECRET }}
+        run: python3 tools/refresh_igdb.py --candidate-sha "$GITHUB_SHA" --out igdb-candidate
+      - name: Validate exact candidate overlays
+        run: |
+          set -euo pipefail
+          python3 tools/merge_catalog_ratings.py site/games.json site/retro-games.json igdb-candidate/catalog-ratings.json.gz
+          cp igdb-candidate/retro-genre-tags.json data/retro-genre-tags.json
+          cp igdb-candidate/retro-cover-tags.json data/retro-cover-tags.json
+          python3 tools/attach_retro_genres.py
+          python3 tools/attach_retro_covers.py
+          node scripts/test-library.cjs
+          node scripts/test-ratings.cjs
+          node scripts/test-rankings.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: igdb-reviewed-candidate-overlay
+          path: igdb-candidate/
+          retention-days: 7
+          if-no-files-found: error

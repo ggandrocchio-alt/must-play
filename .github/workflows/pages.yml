@@ -47,8 +47,11 @@ jobs:
         run: python3 tools/merge_catalog_ratings.py site/games.json site/retro-games.json data/catalog-ratings.json.gz
       - name: Attach verified Retro genres
         run: python3 tools/attach_retro_genres.py
+      - name: Attach verified Retro covers
+        run: python3 tools/attach_retro_covers.py
       - name: Verify static build
         run: |
+          python3 scripts/test-igdb-refresh.py
           node scripts/test-library.cjs
           node scripts/test-ratings.cjs
           node scripts/test-rankings.cjs

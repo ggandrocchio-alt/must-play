@@ -93,3 +93,10 @@ columns include Title/Name/Titolo, Platform/Piattaforma and Store/Negozio.
 Comma, semicolon and tab delimiters are recognized. Review the preview before
 importing. Ambiguous or unknown titles are saved without claiming a catalog
 match, and imports never unset the existing Want to play flag.
+
+
+## Controlled IGDB metadata refresh
+
+The PWA and its weekly Steam Metascore build have no runtime dependency on MustPlayBackend. The IGDB enrichment tool is now `tools/refresh_igdb.py`: run it against the exact checked-out public catalog commit after `import_metacritic_snapshot.py` and `metacritic_periodic.py apply`. It generates only candidate rating, genre and cover overlays, plus matched-count metadata. Its tests protect the catalog identities and existing unmatched records. No client-side token or private library data is used. It retains the previous Steam overlay and refuses a degraded IGDB response. A fresh match must agree with the platform and year; previous conflicting IGDB IDs are not reassigned.
+
+The manual `Refresh IGDB overlays (manual)` Actions workflow operates on main at its exact revision. For independently running it, configure the `igdb-refresh` environment with `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` secrets and restrict that environment to the trusted main branch. Do not copy secret values into the repository or invoke it on arbitrary pull requests. A transition producer in the private MustPlayBackend repository can run the same pinned public script using the already configured private credentials. Review the generated candidate, verify catalog counts, IDs, regressions and attribution, then update the checked-in overlay files. No raw API dump or automatic unreviewed deployment is needed. The weekly Steam refresh is independent.
